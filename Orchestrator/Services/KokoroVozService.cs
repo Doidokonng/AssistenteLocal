@@ -3,62 +3,68 @@ using System.Text.RegularExpressions;
 
 namespace Orchestrator.Services;
 
-public class KokoroVozService : IVozService
+public sealed class KokoroVozService : IVozService
 {
-    // Ajuste esses caminhos conforme sua estrutura de pastas
-    private readonly string _pythonPath = "python"; // Ou o caminho completo do seu python.exe
-    private readonly string _scriptPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "TTS_Engine", "voz_kokoro.py");
+    private readonly string _pythonExecutable;
+    private readonly string _cliScriptPath;
 
-    public async Task FalarAsync(string texto)
+    private static readonly Regex MarkdownRegex = new(@"[*_#`~]+", RegexOptions.Compiled);
+    private static readonly Regex EmojiRegex = new(@"[\u2600-\u27BF\uE000-\uF8FF\uD83C-\uDBFF\uDC00-\uDFFF]", RegexOptions.Compiled);
+    private static readonly Regex WhitespaceRegex = new(@"\s+", RegexOptions.Compiled);
+
+    public KokoroVozService(string? pythonExecutable = null, string? cliScriptPath = null)
     {
-        // 1. Limpeza de texto (Remover Markdown, asteriscos, emojis e quebras de linha excessivas)
-        string cleanText = CleanTextForTts(texto);
-
-        if (string.IsNullOrWhiteSpace(cleanText)) return;
-
-        // 2. Execução do processo em uma Task separada para não travar a UI/Console
-        await Task.Run(() =>
-        {
-            try
-            {
-                var startInfo = new ProcessStartInfo
-                {
-                    FileName = _pythonPath,
-                    // Passamos o texto como argumento. 
-                    // Se o texto tiver aspas, o Windows pode se confundir, por isso o Replace.
-                    Arguments = $"\"{_scriptPath}\" \"{cleanText.Replace("\"", "\\\"")}\"",
-                    UseShellExecute = false,
-                    CreateNoWindow = true, // Não abre uma janela preta do CMD toda vez
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true
-                };
-
-                using var process = Process.Start(startInfo);
-                if (process != null)
-                {
-                    process.WaitForExit();
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"[Erro no TTS]: {ex.Message}");
-            }
-        });
+        _pythonExecutable = pythonExecutable
+            ?? @"C:\Users\deivi\AssistenteLocal\.venv\Scripts\python.exe";
+        _cliScriptPath = cliScriptPath
+            ?? Path.Combine(AppContext.BaseDirectory, "TTS_Engine", "falar_cli.py");
     }
 
-    private string CleanTextForTts(string input)
+    public async Task FalarAsync(string texto, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrEmpty(input)) return input;
+        string cleanText = CleanTextForTts(texto);
+        if (string.IsNullOrWhiteSpace(cleanText))
+            return;
 
-        // Remove Markdown: **, ##, _, `
-        string cleaned = Regex.Replace(input, @"[*#_`]", "");
+        if (!File.Exists(_pythonExecutable) || !File.Exists(_cliScriptPath))
+        {
+            Console.WriteLine("[TTS] Executável Python ou falar_cli.py não encontrado.");
+            return;
+        }
 
-        // Remove emojis (simplificado)
-        cleaned = Regex.Replace(cleaned, @"[\u2600-\u279F\uE000-\uF8FF\uD83C-\uD83F\u2000-\u3300]", "");
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = _pythonExecutable,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        startInfo.ArgumentList.Add(_cliScriptPath);
+        startInfo.ArgumentList.Add(cleanText);
 
-        // Remove quebras de linha duplas e substitui por espaço
-        cleaned = Regex.Replace(cleaned, @"\n+", " ");
+        using var process = new Process { StartInfo = startInfo };
+        process.Start();
 
-        return cleaned.Trim();
+        Task<string> stdOutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
+        Task<string> stdErrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+
+        await process.WaitForExitAsync(cancellationToken);
+        string stdErr = await stdErrTask;
+        _ = await stdOutTask;
+
+        if (process.ExitCode != 0)
+            Console.WriteLine($"[TTS] Falha (exit {process.ExitCode}): {stdErr.Trim()}");
+    }
+
+    private static string CleanTextForTts(string input)
+    {
+        if (string.IsNullOrWhiteSpace(input))
+            return string.Empty;
+
+        string cleaned = MarkdownRegex.Replace(input, " ");
+        cleaned = EmojiRegex.Replace(cleaned, " ");
+        cleaned = WhitespaceRegex.Replace(cleaned, " ").Trim();
+        return cleaned;
     }
 }

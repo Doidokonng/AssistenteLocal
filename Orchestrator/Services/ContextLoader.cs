@@ -1,16 +1,22 @@
-﻿using System.IO;
+﻿namespace Orchestrator.Services;
 
-namespace Orchestrator.Services;
-
-public class ContextLoader
+public static class ContextLoader
 {
-    public static string LoadContext(string filePath)
+    public static string LoadContext(string fileName = "PROJECT_CONTEXT.md")
     {
-        if (!File.Exists(filePath))
+        string[] candidates =
+        [
+            Path.Combine(AppContext.BaseDirectory, fileName),
+            Path.Combine(Directory.GetCurrentDirectory(), fileName),
+            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", fileName))
+        ];
+
+        foreach (string path in candidates)
         {
-            return "Você é um assistente pessoal útil.";
+            if (File.Exists(path))
+                return File.ReadAllText(path).Trim();
         }
-        return File.ReadAllText(filePath);
+
+        return "Você é um assistente pessoal local em português do Brasil, direto e técnico.";
     }
 }
-

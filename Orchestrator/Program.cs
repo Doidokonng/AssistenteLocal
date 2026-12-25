@@ -1,25 +1,24 @@
 ﻿using Orchestrator.Core;
 using Orchestrator.Services;
 
-var llmService = new LLMService();
-var vozService = new KokoroVozService();
+using var llmService = new LLMService();
+IVozService vozService = new KokoroVozService();
 var orchestrator = new ChatOrchestrator(llmService, vozService);
 
 Console.WriteLine("--- AssistenteLocal Iniciado ---");
 Console.WriteLine("Comandos: /voz, /recarregar, /limpar, /sair");
-Console.WriteLine("--------------------------------");
 
 while (true)
 {
     Console.Write("\nVocê: ");
-    var input = Console.ReadLine();
+    string? input = Console.ReadLine();
+    if (string.IsNullOrWhiteSpace(input))
+        continue;
 
-    if (string.IsNullOrEmpty(input)) continue;
-
-    if (input.ToLower() == "/sair") break;
-    if (input.ToLower() == "/limpar") { orchestrator.ClearHistory(); continue; }
-    if (input.ToLower() == "/recarregar") { orchestrator.ReloadContext(); continue; }
-    if (input.ToLower() == "/voz") { orchestrator.ToggleAudio(); continue; }
+    if (input.Equals("/sair", StringComparison.OrdinalIgnoreCase)) break;
+    if (input.Equals("/limpar", StringComparison.OrdinalIgnoreCase)) { orchestrator.ClearHistory(); continue; }
+    if (input.Equals("/recarregar", StringComparison.OrdinalIgnoreCase)) { orchestrator.ReloadContext(); continue; }
+    if (input.Equals("/voz", StringComparison.OrdinalIgnoreCase)) { orchestrator.ToggleAudio(); continue; }
 
     await orchestrator.RunConversationAsync(input);
 }

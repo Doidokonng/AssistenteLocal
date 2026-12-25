@@ -3,26 +3,26 @@ using Orchestrator.Services;
 
 namespace Orchestrator.Core;
 
-public class ChatOrchestrator
+public sealed class ChatOrchestrator
 {
     private readonly LLMService _llmService;
     private readonly IVozService _vozService;
-    private List<ChatMessage> _history = new();
-    private string _systemPrompt;
-    private bool _responderEmAudio = false;
-    private const int MaxHistory = 10; // Limite simples para evitar estourar contexto
+    private readonly List<ChatMessage> _history = [];
+    private string _baseContext;
+    private bool _responderEmAudio;
+    private const int MaxHistoryMessages = 10;
 
     public ChatOrchestrator(LLMService llmService, IVozService vozService)
     {
         _llmService = llmService;
         _vozService = vozService;
-        _systemPrompt = ContextLoader.LoadContext("PROJECT_CONTEXT.md");
+        _baseContext = ContextLoader.LoadContext();
     }
 
     public void ReloadContext()
     {
-        _systemPrompt = ContextLoader.LoadContext("PROJECT_CONTEXT.md");
-        Console.WriteLine("Contexto recarregado com sucesso.");
+        _baseContext = ContextLoader.LoadContext();
+        Console.WriteLine("Contexto recarregado.");
     }
 
     public void ClearHistory()
@@ -37,35 +37,41 @@ public class ChatOrchestrator
         Console.WriteLine($"Modo Áudio: {(_responderEmAudio ? "LIGADO" : "DESLIGADO")}");
     }
 
-    public async Task RunConversationAsync(string userInput)
+    private string BuildSystemPrompt() => _responderEmAudio
+        ? $"{_baseContext}\n\nRegra de saída: resposta curta e natural para TTS, sem Markdown pesado nem emojis."
+        : _baseContext;
+
+    public async Task RunConversationAsync(string userInput, CancellationToken cancellationToken = default)
     {
-        // Adiciona mensagem do usuário ao histórico
         _history.Add(new ChatMessage("user", userInput));
+        while (_history.Count > MaxHistoryMessages)
+            _history.RemoveAt(0);
 
-        // Mantém o histórico dentro do limite (Removendo os mais antigos)
-        if (_history.Count > MaxHistory) _history.RemoveAt(0);
-
-        // Prepara a lista de mensagens para a API (System Prompt + Histórico)
-        var requestMessages = new List<ChatMessage> { new ChatMessage("system", _systemPrompt) };
-        requestMessages.AddRange(_history);
+        var messages = new List<ChatMessage>(_history.Count + 1)
+        {
+            new("system", BuildSystemPrompt())
+        };
+        messages.AddRange(_history);
 
         Console.Write("Assistente: ");
-        string fullResponse = "";
+        var responseBuilder = new System.Text.StringBuilder();
 
-        await foreach (var chunk in _llmService.GetChatCompletionsStreamingAsync(requestMessages))
+        await foreach (string chunk in _llmService.GetChatCompletionsStreamingAsync(
+            messages,
+            temperature: _responderEmAudio ? 0.75 : 0.4,
+            cancellationToken))
         {
             Console.Write(chunk);
-            fullResponse += chunk;
+            responseBuilder.Append(chunk);
         }
 
         Console.WriteLine();
-        _history.Add(new ChatMessage("assistant", fullResponse));
+        string fullResponse = responseBuilder.ToString();
+
+        if (!string.IsNullOrWhiteSpace(fullResponse))
+            _history.Add(new ChatMessage("assistant", fullResponse));
 
         if (_responderEmAudio)
-        {
-            // Remove Markdown básico antes de falar (Regra do Kokoro)
-            var cleanText = System.Text.RegularExpressions.Regex.Replace(fullResponse, @"[*#_`]", "");
-            await _vozService.FalarAsync(cleanText);
-        }
+            await _vozService.FalarAsync(fullResponse, cancellationToken);
     }
 }

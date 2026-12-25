@@ -6,68 +6,99 @@ using Orchestrator.Models;
 
 namespace Orchestrator.Services;
 
-public class LLMService
+public sealed class LLMService : IDisposable
 {
     private readonly HttpClient _httpClient;
-    private const string EndpointUrl = "http://localhost:1234/v1/chat/completions";
-
-    public LLMService(HttpClient? httpClient = null)
+    private readonly bool _ownsClient;
+    private readonly string _endpointUrl;
+    private readonly string _model;
+    private static readonly JsonSerializerOptions SerializerOptions = new()
     {
-        _httpClient = httpClient ?? new HttpClient();
-        _httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
+    public LLMService(
+    HttpClient? httpClient = null,
+    string endpointUrl = "http://localhost:1234/v1/chat/completions",
+    string model = "local-model")
+    {
+        _ownsClient = httpClient is null;
+        _httpClient = httpClient ?? new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
+        _httpClient.DefaultRequestHeaders.Accept.Add(
+            new MediaTypeWithQualityHeaderValue("text/event-stream"));
+        _endpointUrl = endpointUrl;
+        _model = model;
     }
 
     public async IAsyncEnumerable<string> GetChatCompletionsStreamingAsync(
-        List<ChatMessage> messages,
+        IReadOnlyList<ChatMessage> messages,
+        double temperature = 0.75,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        var requestBody = new
+        var sanitizedMessages = messages
+    .Where(m => !string.IsNullOrWhiteSpace(m.Role) && m.Content is not null)
+    .Select(m => new ChatMessage(m.Role.Trim().ToLowerInvariant(), m.Content))
+    .ToArray();
+
+        var payload = new
         {
-            model = "local-model", // ou o identificador exato que o LM Studio espera
-            messages,
+            model = _model,
+            messages = sanitizedMessages,
             stream = true,
-            temperature = 0.75
+            temperature
         };
 
-        string json = JsonSerializer.Serialize(requestBody);
+        string json = JsonSerializer.Serialize(payload, SerializerOptions);
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, EndpointUrl)
+        using var request = new HttpRequestMessage(HttpMethod.Post, _endpointUrl)
         {
             Content = new StringContent(json, Encoding.UTF8, "application/json")
         };
 
-        using var response = await _httpClient.SendAsync(
+        using HttpResponseMessage response = await _httpClient.SendAsync(
             request,
             HttpCompletionOption.ResponseHeadersRead,
             cancellationToken);
 
+        if (!response.IsSuccessStatusCode)
+        {
+            string errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
+            throw new HttpRequestException(
+                $"LM Studio retornou {(int)response.StatusCode} ({response.ReasonPhrase}): {errorBody}");
+        }
+
         response.EnsureSuccessStatusCode();
 
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        await using Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var reader = new StreamReader(stream);
 
         while (!reader.EndOfStream && !cancellationToken.IsCancellationRequested)
         {
-            var line = await reader.ReadLineAsync(cancellationToken);
+            string? line = await reader.ReadLineAsync(cancellationToken);
             if (string.IsNullOrWhiteSpace(line) || !line.StartsWith("data: ", StringComparison.Ordinal))
                 continue;
 
-            var data = line["data: ".Length..].Trim();
+            string data = line["data: ".Length..].Trim();
             if (data == "[DONE]")
                 break;
 
-            using var jsonDoc = JsonDocument.Parse(data);
-            var root = jsonDoc.RootElement;
-
-            if (!root.TryGetProperty("choices", out var choices) || choices.GetArrayLength() == 0)
+            using var doc = JsonDocument.Parse(data);
+            JsonElement root = doc.RootElement;
+            if (!root.TryGetProperty("choices", out JsonElement choices) || choices.GetArrayLength() == 0)
                 continue;
 
-            var delta = choices[0].GetProperty("delta");
-            if (delta.TryGetProperty("content", out var contentProp) &&
+            JsonElement delta = choices[0].GetProperty("delta");
+            if (delta.TryGetProperty("content", out JsonElement contentProp) &&
                 contentProp.ValueKind == JsonValueKind.String)
             {
                 yield return contentProp.GetString()!;
             }
         }
+    }
+
+    public void Dispose()
+    {
+        if (_ownsClient)
+            _httpClient.Dispose();
     }
 }

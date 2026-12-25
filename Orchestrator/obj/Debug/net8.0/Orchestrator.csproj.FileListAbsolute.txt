@@ -14,3 +14,4 @@ C:\Users\deivi\AssistenteLocal\Orchestrator\Orchestrator\Orchestrator\obj\Debug\
 C:\Users\deivi\AssistenteLocal\Orchestrator\Orchestrator\Orchestrator\obj\Debug\net8.0\Orchestrator.genruntimeconfig.cache
 C:\Users\deivi\AssistenteLocal\Orchestrator\Orchestrator\Orchestrator\obj\Debug\net8.0\ref\Orchestrator.dll
 C:\Users\deivi\AssistenteLocal\Orchestrator\Orchestrator\Orchestrator\obj\Debug\net8.0\Orchestr.E23A4B34.Up2Date
+C:\Users\deivi\AssistenteLocal\Orchestrator\Orchestrator\Orchestrator\obj\Debug\net8.0\Orchestrator.sourcelink.json
