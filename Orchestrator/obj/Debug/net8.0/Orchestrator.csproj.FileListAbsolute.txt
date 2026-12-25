@@ -1,0 +1,16 @@
+C:\Users\deivi\AssistenteLocal\Orchestrator\Orchestrator\Orchestrator\obj\Debug\net8.0\Orchestrator.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\deivi\AssistenteLocal\Orchestrator\Orchestrator\Orchestrator\obj\Debug\net8.0\Orchestrator.AssemblyInfoInputs.cache
+C:\Users\deivi\AssistenteLocal\Orchestrator\Orchestrator\Orchestrator\obj\Debug\net8.0\Orchestrator.AssemblyInfo.cs
+C:\Users\deivi\AssistenteLocal\Orchestrator\Orchestrator\Orchestrator\obj\Debug\net8.0\Orchestrator.csproj.CoreCompileInputs.cache
+C:\Users\deivi\AssistenteLocal\Orchestrator\Orchestrator\Orchestrator\bin\Debug\net8.0\Orchestrator.exe
+C:\Users\deivi\AssistenteLocal\Orchestrator\Orchestrator\Orchestrator\bin\Debug\net8.0\Orchestrator.deps.json
+C:\Users\deivi\AssistenteLocal\Orchestrator\Orchestrator\Orchestrator\bin\Debug\net8.0\Orchestrator.runtimeconfig.json
+C:\Users\deivi\AssistenteLocal\Orchestrator\Orchestrator\Orchestrator\bin\Debug\net8.0\Orchestrator.runtimeconfig.dev.json
+C:\Users\deivi\AssistenteLocal\Orchestrator\Orchestrator\Orchestrator\bin\Debug\net8.0\Orchestrator.dll
+C:\Users\deivi\AssistenteLocal\Orchestrator\Orchestrator\Orchestrator\bin\Debug\net8.0\Orchestrator.pdb
+C:\Users\deivi\AssistenteLocal\Orchestrator\Orchestrator\Orchestrator\obj\Debug\net8.0\Orchestrator.dll
+C:\Users\deivi\AssistenteLocal\Orchestrator\Orchestrator\Orchestrator\obj\Debug\net8.0\refint\Orchestrator.dll
+C:\Users\deivi\AssistenteLocal\Orchestrator\Orchestrator\Orchestrator\obj\Debug\net8.0\Orchestrator.pdb
+C:\Users\deivi\AssistenteLocal\Orchestrator\Orchestrator\Orchestrator\obj\Debug\net8.0\Orchestrator.genruntimeconfig.cache
+C:\Users\deivi\AssistenteLocal\Orchestrator\Orchestrator\Orchestrator\obj\Debug\net8.0\ref\Orchestrator.dll
+C:\Users\deivi\AssistenteLocal\Orchestrator\Orchestrator\Orchestrator\obj\Debug\net8.0\Orchestr.E23A4B34.Up2Date
